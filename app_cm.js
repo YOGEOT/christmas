@@ -186,6 +186,12 @@ const PARTS = {
         price: 1500
     },
 
+    cookie: {
+        file: './model/cookie.glb',
+        name: '쿠키',
+        price: 1000
+    },
+
     
       
 
