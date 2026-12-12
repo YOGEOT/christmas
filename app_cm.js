@@ -192,8 +192,11 @@ const PARTS = {
         price: 1000
     },
 
-    
-      
+    cookie_star: {
+        file: './model/cookie_star.glb',
+        name: '별모양쿠키',
+        price: 1000
+    }
 
 };
 
