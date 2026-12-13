@@ -2302,20 +2302,20 @@ function createCookieColorUI() {
     panel.id = 'fomora-cookie-color-panel';
 
     panel.style.cssText = `
-        display: none;
-        position: fixed;
-        right: 24px;
-        bottom: 16px;
-        width: 350px;
-        max-width: calc(100vw - 32px);
-        box-sizing: border-box;
-        padding: 14px;
-        border: 1px solid #e5e5e5;
-        border-radius: 14px;
-        background: #fff;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.12);
-        z-index: 9999;
-    `;
+    display: none;
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    width: 350px;
+    max-width: calc(100% - 32px);
+    box-sizing: border-box;
+    padding: 14px;
+    border: 1px solid #e5e5e5;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    z-index: 9999;
+`;
 
     panel.innerHTML = `
         <div style="

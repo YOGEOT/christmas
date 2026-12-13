@@ -356,19 +356,40 @@
 
 #fomora-cookie-color-panel {
     display: none;
-    position: fixed;
-    right: 24px;
-    bottom: 16px;
-    width: 350px;
-    max-width: calc(100vw - 32px);
+    width: 100%;
     box-sizing: border-box;
-    margin-top: 0;
+    margin-top: 14px;
     padding: 14px;
     background: #fff;
     border: 1px solid #e5e5e5;
-    border-radius: 14px;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
-    z-index: 9999;
+    border-radius: 10px;
+}
+
+.cookie-color-title {
+    margin-bottom: 12px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#fomora-cookie-color-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+#fomora-cookie-color-grid button {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid #ddd;
+    cursor: pointer;
+}
+
+#fomora-cookie-color-name {
+    margin-top: 10px;
+    color: #777;
+    font-size: 12px;
 }
 
 
