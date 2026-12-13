@@ -1572,14 +1572,13 @@ window.selectSlot = function(slot, element) {
     // 선택된 슬롯 번호를 먼저 변경
     selectedSlot = slot;
 
-    // 다른 캡 선택 시 쿠키 색상 옵션창 닫기
-const cookieColorPanel = document.getElementById(
-    'fomora-cookie-color-panel'
-);
+   // ============================================================
+// 선택한 슬롯에 맞춰 쿠키 색상 옵션창 갱신
+// - 쿠키 캡이면 옵션창 표시
+// - 다른 캡이면 옵션창 숨김
+// ============================================================
 
-if (cookieColorPanel) {
-    cookieColorPanel.style.display = 'none';
-}
+updateCookieColorUI();
 
     // 슬롯 버튼이 존재할 때만 활성화 표시 변경
     document.querySelectorAll('.slot').forEach(item => {
