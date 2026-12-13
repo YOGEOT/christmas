@@ -2498,7 +2498,7 @@ const visibleMeshNames = partName === 'cookie_star'
         cookie_chip: '초코칩',
         cookie_icing: '아이싱',
         cookie_icing_heart: '하트 아이싱',
-        cookie_icing_dots: '아이싱 도트'
+        cookie_icing_dots: '도트 아이싱'
     };
 
     // 현재 선택된 Mesh
