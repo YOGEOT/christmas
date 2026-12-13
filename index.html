@@ -782,9 +782,20 @@
         button.textContent = category.title;
 
         button.addEventListener('click', () => {
-            activeIndex = index;
-            updateTabs();
-        });
+
+    activeIndex = index;
+
+    // 다른 탭으로 이동하면 쿠키 색상 선택 패널 닫기
+    const cookieColorPanel = document.getElementById(
+        'fomora-cookie-color-panel'
+    );
+
+    if (cookieColorPanel) {
+        cookieColorPanel.style.display = 'none';
+    }
+
+    updateTabs();
+});
 
         tabs.appendChild(button);
     });
