@@ -196,6 +196,12 @@ const PARTS = {
         file: './model/cookie_star.glb',
         name: '별모양쿠키',
         price: 1000
+    },
+
+    cookie_heart: {
+        file: './model/cookie_heart.glb',
+        name: '하트쿠키',
+        price: 1000
     }
 
 };
@@ -703,6 +709,128 @@ model.traverse(
     );
 
 }
+
+
+
+// ============================================================
+// Mesh별 색상 적용
+// - 기존 쿠키 본체 색상 기능 유지
+// - 지정한 Mesh 이름만 변경
+// - 재질은 최초 한 번만 복제
+// ============================================================
+
+function applyCookieColorToModel(model, color, targetObject = 'cookie_body') {
+
+    if (!model) return;
+
+    let foundTarget = false;
+
+    model.traverse(object => {
+
+        if (
+            !object.isMesh ||
+            object.name !== targetObject
+        ) {
+            return;
+        }
+
+        foundTarget = true;
+
+        if (!object.material) return;
+
+        // 다른 Mesh와 재질이 공유되지 않도록 최초 한 번 복제
+        if (!object.userData.cookieMaterialCloned) {
+
+            if (Array.isArray(object.material)) {
+
+                object.material = object.material.map(
+                    material => material.clone()
+                );
+
+            } else {
+
+                object.material = object.material.clone();
+
+            }
+
+            object.userData.cookieMaterialCloned = true;
+        }
+
+        const materials = Array.isArray(object.material)
+            ? object.material
+            : [object.material];
+        // 최초 색상 변경 직전의 GLB 원래 색상 저장
+if (!object.userData.cookieOriginalMaterialColors) {
+
+    object.userData.cookieOriginalMaterialColors =
+        materials.map(material => {
+            return material.color
+                ? material.color.clone()
+                : null;
+        });
+}
+
+        materials.forEach(material => {
+
+            if (material.color) {
+                material.color.set(color);
+            }
+
+            if ('roughness' in material) {
+                material.roughness = COMMON_ROUGHNESS;
+            }
+
+            if ('metalness' in material) {
+                material.metalness = COMMON_METALNESS;
+            }
+
+        });
+
+    });
+
+    if (!foundTarget) {
+
+        console.warn(
+            `[색상 적용] ${targetObject} Mesh를 찾지 못했습니다.`,
+            model
+        );
+
+    }
+}
+
+// ============================================================
+// 저장된 쿠키 Mesh 색상을 모델에 적용
+// - 모델에 포함된 Mesh만 적용
+// - Mesh별로 저장된 색상을 각각 적용
+// - null인 색상은 GLB의 원래 색상 유지
+// ============================================================
+
+function applySavedCookieMeshColors(model, slot, partName) {
+
+    if (!model) return;
+    if (slot < 0 || slot >= 7) return;
+
+    const meshNames = COOKIE_MESH_CONFIG[partName];
+
+    if (!meshNames) return;
+
+    meshNames.forEach(meshName => {
+
+        const color = selectedCookieMeshColors[slot][meshName];
+
+        // null이면 GLB 원래 색상 유지
+        if (!color) return;
+
+        applyCookieColorToModel(
+            model,
+            color,
+            meshName
+        );
+
+    });
+
+}
+
 
 
 // ============================================================
@@ -1470,6 +1598,10 @@ window.selectSlot = function(slot, element) {
     setSelectedCapOutline(selectedSlot);
 };
 
+
+updateCookieColorUI();
+
+
 // ============================================================
 // 3D 화면에서 키캡을 직접 눌러 슬롯 선택
 // - 짧은 탭/클릭만 선택으로 처리
@@ -2042,17 +2174,36 @@ if (panelContainer) {
     console.error('토핑 옵션을 넣을 .panel 요소를 찾을 수 없습니다.');
 }
 
-    document
-        .getElementById('fomora-topping-select')
-        .addEventListener('change', event => {
+    
+    // 토핑 선택 이벤트 연결
+    const toppingSelect = panel.querySelector(
+        '#fomora-topping-select'
+    );
+
+    const toppingRemove = panel.querySelector(
+        '#fomora-topping-remove'
+    );
+
+    if (toppingSelect) {
+        toppingSelect.addEventListener('change', event => {
             window.selectTopping(event.target.value);
         });
+    } else {
+        console.error(
+            '[토핑 UI] 토핑 선택 요소를 찾지 못했습니다.'
+        );
+    }
 
-    document
-        .getElementById('fomora-topping-remove')
-        .addEventListener('click', () => {
+    if (toppingRemove) {
+        toppingRemove.addEventListener('click', () => {
             window.selectTopping('none');
         });
+    } else {
+        console.error(
+            '[토핑 UI] 토핑 제거 버튼을 찾지 못했습니다.'
+        );
+    }
+
 
     updateToppingUI();
 }
@@ -2137,6 +2288,454 @@ function updateCurrentColorUI() {
 
 
 // ============================================================
+// 쿠키 색상 UI 생성
+// ============================================================
+
+function createCookieColorUI() {
+
+    if (document.getElementById('fomora-cookie-color-panel')) {
+        return;
+    }
+
+    const panel = document.createElement('div');
+
+    panel.id = 'fomora-cookie-color-panel';
+
+    panel.style.cssText = `
+        display: none;
+        position: fixed;
+        right: 24px;
+        bottom: 16px;
+        width: 350px;
+        max-width: calc(100vw - 32px);
+        box-sizing: border-box;
+        padding: 14px;
+        border: 1px solid #e5e5e5;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+        z-index: 9999;
+    `;
+
+    panel.innerHTML = `
+        <div style="
+            margin-bottom: 12px;
+            font-size: 14px;
+            font-weight: 600;
+        ">
+            색상 선택
+        </div>
+
+        <!-- Mesh 선택 카드 -->
+        <div
+            id="fomora-cookie-mesh-grid"
+            style="
+                display: flex;
+                flex-wrap: wrap;
+                gap: 7px;
+                margin-bottom: 14px;
+            "
+        ></div>
+
+        <!-- 색상 버튼 -->
+        <div id="fomora-cookie-color-grid" style="
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        ">
+            ${COOKIE_COLOR_CONFIG.colors.map(color => `
+                <button
+                    type="button"
+                    data-cookie-color="${color.value}"
+                    title="${color.name}"
+                    aria-label="${color.name}"
+                    style="
+                        width: 30px;
+                        height: 30px;
+                        padding: 0;
+                        flex-shrink: 0;
+                        border-radius: 50%;
+                        border: 2px solid #ddd;
+                        background: ${color.value};
+                        cursor: pointer;
+                    "
+                ></button>
+            `).join('')}
+        </div>
+
+        <div id="fomora-cookie-color-name" style="
+            margin-top: 10px;
+            color: #777;
+            font-size: 12px;
+        "></div>
+
+        <button
+            type="button"
+            data-cookie-reset
+            style="
+                width: 100%;
+                height: 40px;
+                margin-top: 12px;
+                border: 1px solid #ddd;
+                border-radius: 9px;
+                background: #fff;
+                font-size: 13px;
+                cursor: pointer;
+            "
+        >
+            ↺ 색상복원
+        </button>
+    `;
+
+    document.body.appendChild(panel);
+
+    panel.addEventListener('click', event => {
+
+        // Mesh 선택
+        const meshButton = event.target.closest('[data-cookie-mesh]');
+
+        if (meshButton) {
+            selectedCookieMeshTargets[selectedSlot] =
+                meshButton.dataset.cookieMesh;
+
+            updateCookieColorUI();
+            return;
+        }
+
+        // 색상 복원
+        const resetButton = event.target.closest('[data-cookie-reset]');
+
+        if (resetButton) {
+            window.restoreCookieColor();
+            return;
+        }
+
+        // 색상 선택
+        const colorButton = event.target.closest('[data-cookie-color]');
+
+        if (colorButton) {
+            window.changeCookieColor(
+                colorButton.dataset.cookieColor
+            );
+        }
+
+    });
+
+    updateCookieColorUI();
+}
+
+
+
+
+// 쿠키 색상 버튼 초기화 및 클릭 연결
+function initCookieColorButtons() {
+
+    const grid = document.getElementById(
+        'fomora-cookie-color-grid'
+    );
+
+    if (!grid) return;
+
+    grid.querySelectorAll('[data-cookie-color]').forEach(button => {
+
+        const color = button.dataset.cookieColor;
+
+        button.style.backgroundColor = color;
+
+        button.addEventListener('click', () => {
+            window.changeCookieColor(color);
+        });
+
+    });
+
+}
+
+
+
+// ============================================================
+// 쿠키 색상 UI 상태 갱신
+// ============================================================
+
+function updateCookieColorUI() {
+
+    const panel = document.getElementById(
+        'fomora-cookie-color-panel'
+    );
+
+    if (!panel) return;
+
+    const slot = selectedSlot;
+    const partName = selectedParts[slot];
+
+    const meshNames = COOKIE_MESH_CONFIG[partName];
+
+    // 별쿠키에서는 아이싱 도트 옵션 숨김
+const visibleMeshNames = partName === 'cookie_star'
+    ? meshNames.filter(name => name !== 'cookie_icing_dots')
+    : meshNames;
+
+    // 쿠키 3종이 아니면 패널 숨김
+    panel.style.display = meshNames ? 'block' : 'none';
+
+    if (!meshNames) return;
+
+    // Mesh 이름과 화면 표시 이름
+    const meshLabels = {
+        cookie_body: '쿠키',
+        cookie_chip: '초코칩',
+        cookie_icing: '아이싱',
+        cookie_icing_heart: '하트 아이싱',
+        cookie_icing_dots: '아이싱 도트'
+    };
+
+    // 현재 선택된 Mesh
+    let targetObject = selectedCookieMeshTargets[slot];
+
+    // 현재 모델에 없는 Mesh가 선택되어 있으면 본체로 변경
+   if (!visibleMeshNames.includes(targetObject)) {
+        targetObject = 'cookie_body';
+        selectedCookieMeshTargets[slot] = targetObject;
+    }
+
+    // Mesh 선택 버튼 생성
+    const meshGrid = document.getElementById(
+        'fomora-cookie-mesh-grid'
+    );
+
+    if (meshGrid) {
+
+        meshGrid.innerHTML = visibleMeshNames.map(meshName => {
+
+            const active = meshName === targetObject;
+
+            return `
+                <button
+                    type="button"
+                    data-cookie-mesh="${meshName}"
+                    style="
+                        padding: 8px 12px;
+                        border: 1px solid ${active ? '#333' : '#ddd'};
+                        border-radius: 8px;
+                        background: ${active ? '#333' : '#fff'};
+                        color: ${active ? '#fff' : '#555'};
+                        font-size: 12px;
+                        cursor: pointer;
+                    "
+                >
+                    ${meshLabels[meshName] || meshName}
+                </button>
+            `;
+
+        }).join('');
+    }
+
+   // 선택한 쿠키와 Mesh에 맞는 색상 설정 가져오기
+const colorConfig =
+    COOKIE_COLOR_CONFIG[partName]?.[targetObject] ||
+    (
+        targetObject === 'cookie_body' ||
+        targetObject === 'cookie_chip'
+            ? COOKIE_COLOR_CONFIG
+            : ICING_COLOR_CONFIG[targetObject]
+    );
+
+const colors = colorConfig?.colors;
+
+if (!colors) return;
+
+const savedColor =
+    selectedCookieMeshColors[slot][targetObject];
+
+const currentColor =
+    savedColor ||
+    colorConfig.defaultColor ||
+    COOKIE_COLOR_CONFIG.defaultColor;
+
+
+    // 색상 버튼 갱신
+    const colorGrid = document.getElementById(
+        'fomora-cookie-color-grid'
+    );
+
+    if (colorGrid) {
+
+        colorGrid.innerHTML = colors.map(color => `
+            <button
+                type="button"
+                data-cookie-color="${color.value}"
+                title="${color.name}"
+                aria-label="${color.name}"
+                style="
+                    width: 30px;
+                    height: 30px;
+                    padding: 0;
+                    flex-shrink: 0;
+                    border-radius: 50%;
+                    border: 2px solid #ddd;
+                    background: ${color.value};
+                    cursor: pointer;
+                    outline: ${color.value === currentColor
+                        ? '2px solid #333'
+                        : 'none'};
+                    outline-offset: 3px;
+                "
+            ></button>
+        `).join('');
+    }
+
+    // 현재 색상 이름
+    const colorInfo = colors.find(
+        item => item.value === currentColor
+    );
+
+    const nameElement = document.getElementById(
+        'fomora-cookie-color-name'
+    );
+
+    
+}
+
+
+
+// ============================================================
+// 선택한 쿠키 Mesh 색상 변경
+// ============================================================
+
+window.changeCookieColor = function(color) {
+
+    const slot = selectedSlot;
+
+    if (slot < 0 || slot >= 7) return;
+
+    const partName = selectedParts[slot];
+    const meshNames = COOKIE_MESH_CONFIG[partName];
+
+    if (!meshNames) return;
+
+    const targetObject = selectedCookieMeshTargets[slot];
+
+    if (!meshNames.includes(targetObject)) return;
+
+    // 선택한 쿠키와 Mesh에 맞는 색상 목록 가져오기
+const colorConfig =
+    COOKIE_COLOR_CONFIG[partName]?.[targetObject] ||
+    (
+        targetObject === 'cookie_body' ||
+        targetObject === 'cookie_chip'
+            ? COOKIE_COLOR_CONFIG
+            : ICING_COLOR_CONFIG[targetObject]
+    );
+
+const colors = colorConfig?.colors;
+
+if (!colors) return;
+
+    const isValidColor = colors.some(
+        item => item.value === color
+    );
+
+    if (!isValidColor) return;
+
+    // 선택한 Mesh의 색상만 저장
+    selectedCookieMeshColors[slot][targetObject] = color;
+
+    // 현재 모델에 적용
+    const model = partModels[slot];
+
+    if (model) {
+        applyCookieColorToModel(
+            model,
+            color,
+            targetObject
+        );
+    }
+
+    updateCookieColorUI();
+};
+
+
+// ============================================================
+// 현재 선택한 쿠키 Mesh 색상 복원
+// ============================================================
+
+window.restoreCookieColor = function() {
+
+    const slot = selectedSlot;
+
+    if (slot < 0 || slot >= 7) return;
+
+    const partName = selectedParts[slot];
+    const meshNames = COOKIE_MESH_CONFIG[partName];
+
+    if (!meshNames) return;
+
+    const targetObject = selectedCookieMeshTargets[slot];
+
+    if (!meshNames.includes(targetObject)) return;
+
+    const model = partModels[slot];
+
+    // 본체는 기존 기본 색상으로 복원
+    if (targetObject === 'cookie_body') {
+
+        const defaultColor = COOKIE_COLOR_CONFIG.defaultColor;
+
+        selectedCookieMeshColors[slot][targetObject] =
+            defaultColor;
+
+        selectedCookieColors[slot] = defaultColor;
+
+        if (model) {
+            applyCookieColorToModel(
+                model,
+                defaultColor,
+                targetObject
+            );
+        }
+
+    } else {
+
+        // 본체 이외의 Mesh는 GLB 원래 색상으로 복원
+        selectedCookieMeshColors[slot][targetObject] = null;
+
+        if (model) {
+
+            model.traverse(object => {
+
+                if (
+                    !object.isMesh ||
+                    object.name !== targetObject
+                ) return;
+
+                const originalColors =
+                    object.userData.cookieOriginalMaterialColors;
+
+                if (!originalColors) return;
+
+                const materials = Array.isArray(object.material)
+                    ? object.material
+                    : [object.material];
+
+                materials.forEach((material, index) => {
+
+                    const originalColor = originalColors[index];
+
+                    if (material.color && originalColor) {
+                        material.color.copy(originalColor);
+                    }
+
+                });
+
+            });
+        }
+    }
+
+    updateCookieColorUI();
+};
+
+
+
+// ============================================================
 // Keycap 색상 변경
 // ============================================================
 
@@ -2173,6 +2772,249 @@ window.changeKeycapColor = function(color, element) {
 
     // 선택된 키캡 외곽선 유지
     setSelectedCapOutline(slot);
+};
+
+
+// ============================================================
+// 쿠키 본체 색상 설정
+// - cookie.glb
+// - cookie_star.glb
+// - cookie_heart.glb
+// - 세 모델 모두 내부 Mesh 이름은 cookie_body
+// ============================================================
+
+const COOKIE_COLOR_CONFIG = {
+    targetObject: 'cookie_body',
+
+    defaultColor: '#BF8D5C',
+
+    colors: [    
+        { name: '초코', value: '#584021' },
+        { name: '블루', value: '#8ac2d3' },
+        { name: '핑크', value: '#FDB5B5' },
+        { name: '레드', value: '#d33232' }
+    ],
+
+    // 별 쿠키 본체
+cookie_star: {
+        cookie_body: {
+            defaultColor: '#BF8D5C',
+            colors: [
+                { name: '초코', value: '#584021' },
+                { name: '핑크', value: '#E8B7C3' },
+                { name: '블루', value: '#8ac2d3' }, 
+            ]
+        }
+    },
+
+     // =========================================
+    // 별쿠키 전용 아이싱
+    // =========================================
+
+    cookie_star: {
+
+        // 별쿠키 아이싱
+        cookie_icing: {
+            defaultColor: '#F2F0EB',
+            colors: [
+                { name: '화이트', value: '#F2F0EB' },
+                { name: '초코', value: '#584021' },
+                { name: '핑크', value: '#FDB5B5' },
+                { name: '블루', value: '#8ac2d3' },
+                { name: '레드', value: '#d33232' }
+            ]
+        },
+
+       
+    }
+
+};
+
+// 슬롯별 쿠키 색상 저장
+let selectedCookieColors = Array(
+    7
+).fill(COOKIE_COLOR_CONFIG.defaultColor);
+
+// ============================================================
+// 아이싱 Mesh별 색상 설정
+// ============================================================
+
+const ICING_COLOR_CONFIG = {
+
+    // 기존 코드 호환용 기본 설정
+    defaultColor: '#F2F0EB',
+
+    colors: [
+        { name: '화이트', value: '#F2F0EB' },
+        { name: '초코', value: '#584021' },
+        { name: '핑크', value: '#FDB5B5' },
+        { name: '블루', value: '#8ac2d3' },
+        { name: '레드', value: '#d33232' }
+    ],
+
+    // 일반 아이싱
+    cookie_icing: {
+        defaultColor: '#F2F0EB',
+        colors: [
+            { name: '화이트', value: '#F2F0EB' },
+            { name: '초코', value: '#584021' },            
+            { name: '블루', value: '#8ac2d3' },
+            { name: '레드', value: '#d33232' }
+        ]
+    },
+
+    // 하트 아이싱
+    cookie_icing_heart: {
+        defaultColor: '#F2F0EB',
+        colors: [
+            { name: '화이트', value: '#F2F0EB' },
+            { name: '초코', value: '#584021' },
+            { name: '핑크', value: '#FDB5B5' },  
+             { name: '블루', value: '#8ac2d3' },     
+        ]
+    },
+
+    // 아이싱 도트
+    cookie_icing_dots: {
+        defaultColor: '#F2F0EB',
+        colors: [
+            { name: '화이트', value: '#F2F0EB' },
+            { name: '초코', value: '#584021' },
+            { name: '핑크', value: '#FDB5B5' },
+             { name: '블루', value: '#8ac2d3' },
+        ]
+    }
+
+};
+
+// 슬롯별 · 아이싱별 색상 저장
+const selectedIcingColors = Array.from(
+    { length: 7 },
+    () => ({
+        icing_heart: ICING_COLOR_CONFIG.defaultColor,
+        icing: ICING_COLOR_CONFIG.defaultColor,
+        icing_dots: ICING_COLOR_CONFIG.defaultColor
+    })
+);
+
+
+// ============================================================
+// 슬롯별 · 쿠키 Mesh 색상 저장
+// - 쿠키 본체는 기존 기본 색상 사용
+// - 나머지 Mesh는 GLB 원래 색상 유지
+// ============================================================
+
+const selectedCookieMeshColors = Array.from(
+    { length: 7 },
+    () => ({
+
+        cookie_body: COOKIE_COLOR_CONFIG.defaultColor,
+
+        cookie_chip: null,
+
+        cookie_icing: null,
+
+        cookie_icing_heart: null,
+
+        cookie_icing_dots: null
+
+    })
+);
+
+// ============================================================
+// 슬롯별 쿠키 Mesh 선택 상태
+// ============================================================
+
+const selectedCookieMeshTargets = Array(7).fill('cookie_body');
+
+
+
+// ============================================================
+// 파츠별 색상 설정
+// - 색상 변경을 허용할 파츠만 등록
+// - targetObjects에 지정한 Mesh만 색상 변경
+// - mode: 'selected'는 현재 선택한 슬롯에만 적용
+// ============================================================
+
+
+const COLORABLE_PARTS = {
+
+    cookie: {
+        mode: 'selected',
+        targetObjects: ['cookie_body'],
+        defaultColor: '#BF8D5C',
+        colors: COOKIE_COLOR_CONFIG.colors
+    },
+
+    cookie_star: {
+        mode: 'selected',
+        targetObjects: ['cookie_body'],
+        defaultColor: '#BF8D5C',
+        colors: COOKIE_COLOR_CONFIG.colors
+    },
+
+    cookie_heart: {
+        mode: 'selected',
+        targetObjects: ['cookie_body'],
+        defaultColor: '#BF8D5C',
+        colors: COOKIE_COLOR_CONFIG.colors
+    },
+
+   icing_heart: {
+    mode: 'selected',
+    targetObjects: ['icing_heart'],
+    defaultColor: '#F2F0EB',
+    colors: ICING_COLOR_CONFIG.colors
+},
+
+icing: {
+    mode: 'selected',
+    targetObjects: ['icing'],
+    defaultColor: '#F2F0EB',
+    colors: ICING_COLOR_CONFIG.colors
+},
+
+icing_dots: {
+    mode: 'selected',
+    targetObjects: ['icing_dots'],
+    defaultColor: '#F2F0EB',
+    colors: ICING_COLOR_CONFIG.colors
+}
+
+};
+
+
+// 슬롯별 · 파츠별 선택 색상 저장
+// 예: selectedPartColors[0].cookie = '#454545'
+const selectedPartColors = Array.from(
+    { length: 7 },
+    () => ({})
+);
+
+// ============================================================
+// 쿠키 모델별 내부 Mesh 설정
+// ============================================================
+
+const COOKIE_MESH_CONFIG = {
+
+    cookie: [
+        'cookie_body',
+        'cookie_chip'
+    ],
+
+    cookie_star: [
+        'cookie_body',
+        'cookie_icing',
+        'cookie_icing_dots'
+    ],
+
+    cookie_heart: [
+        'cookie_body',
+        'cookie_icing_heart',
+        'cookie_icing',
+        'cookie_icing_dots'
+    ]
+
 };
 
 
@@ -2255,7 +3097,7 @@ function removePartFromSlot(slot) {
     }
 }
 
-
+updateCookieColorUI();
 
 // ============================================================
 // 모든 파츠 제거
@@ -2671,6 +3513,11 @@ async function loadPartToSlot(partName, slot) {
         // 기존 파츠를 해당 키캡 위치로 이동
         movePartToSlot(part, slot);
 
+        // 쿠키 3종은 해당 슬롯에 저장된 색상 적용
+if (COOKIE_MESH_CONFIG[partName]) {
+    applySavedCookieMeshColors(part, slot, partName);
+}
+
         // ========================================
 // KEY 7 파츠 위치 및 회전 보정
 // ========================================
@@ -2981,6 +3828,8 @@ window.selectPart = async function(partName) {
     selectedParts[
         selectedSlot
     ] = partName;
+
+    updateCookieColorUI();
 
     refreshToppingPosition(selectedSlot);
 
@@ -3553,6 +4402,12 @@ async function init() {
     );
 
     createToppingUI();
+
+createCookieColorUI();
+
+initCookieColorButtons();
+
+updateCookieColorUI();
 
 
     await loadCaps(
