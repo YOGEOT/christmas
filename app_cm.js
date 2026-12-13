@@ -2387,7 +2387,11 @@ function createCookieColorUI() {
         </button>
     `;
 
-    document.body.appendChild(panel);
+    const canvasContainer = document.getElementById('canvas-container');
+
+if (canvasContainer) {
+    canvasContainer.appendChild(panel);
+}
 
     panel.addEventListener('click', event => {
 
