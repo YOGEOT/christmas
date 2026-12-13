@@ -2315,7 +2315,7 @@ function createCookieColorUI() {
     position: absolute;
     right: 16px;
     bottom: 16px;
-    width: 350px;
+    width: 200px;
     max-width: calc(100% - 32px);
     box-sizing: border-box;
     padding: 14px;
