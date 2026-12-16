@@ -202,6 +202,18 @@ const PARTS = {
         file: './model/cookie_heart.glb',
         name: '하트쿠키',
         price: 1000
+    },
+
+    narutomaki: {
+        file: './model/narutomaki.glb',
+        name: '나루토마키',
+        price: 1000
+    },
+
+    narutomakiV2: {
+        file: './model/narutomakiV2.glb',
+        name: '나루토마키V2',
+        price: 1000
     }
 
 };
@@ -2501,20 +2513,30 @@ const visibleMeshNames = partName === 'cookie_star'
     };
 
     // 현재 선택된 Mesh
-    let targetObject = selectedCookieMeshTargets[slot];
+let targetObject = selectedCookieMeshTargets[slot];
 
-    // 현재 모델에 없는 Mesh가 선택되어 있으면 본체로 변경
-   if (!visibleMeshNames.includes(targetObject)) {
-        targetObject = 'cookie_body';
-        selectedCookieMeshTargets[slot] = targetObject;
-    }
+// 현재 모델에 없는 Mesh가 선택되어 있으면
+// 해당 모델의 첫 번째 Mesh를 선택
+if (!visibleMeshNames.includes(targetObject)) {
+    targetObject = visibleMeshNames[0];
+    selectedCookieMeshTargets[slot] = targetObject;
+}
 
     // Mesh 선택 버튼 생성
-    const meshGrid = document.getElementById(
-        'fomora-cookie-mesh-grid'
-    );
+const meshGrid = document.getElementById(
+    'fomora-cookie-mesh-grid'
+);
 
-    if (meshGrid) {
+if (meshGrid) {
+
+    // 선택 가능한 Mesh가 1개뿐이면 이름 버튼 숨김
+    if (visibleMeshNames.length <= 1) {
+
+        meshGrid.style.display = 'none';
+
+    } else {
+
+        meshGrid.style.display = 'grid';
 
         meshGrid.innerHTML = visibleMeshNames.map(meshName => {
 
@@ -2539,7 +2561,9 @@ const visibleMeshNames = partName === 'cookie_star'
             `;
 
         }).join('');
+
     }
+}
 
    // 선택한 쿠키와 Mesh에 맞는 색상 설정 가져오기
 const colorConfig =
@@ -2808,7 +2832,7 @@ const COOKIE_COLOR_CONFIG = {
     ],
 
     // 별 쿠키 본체
-cookie_star: {
+    cookie_star: {
         cookie_body: {
             defaultColor: '#BF8D5C',
             colors: [
@@ -2833,11 +2857,29 @@ cookie_star: {
                 { name: '초코', value: '#584021' },
                 { name: '핑크', value: '#FDB5B5' },
                 { name: '블루', value: '#8ac2d3' },
-                { name: '레드', value: '#d33232' }
+                { name: '레드', value: '#d33232' },
+                { name: '레드', value: '#2aa00c' }
             ]
-        },
+        }       
+        
+    },
 
-       
+
+        // =========================================
+    // 나루토마키V2 본체 색상
+    // =========================================
+
+    narutomakiV2: {
+        narutomakiV2_body: {
+            defaultColor: '#BF8D5C',
+            colors: [
+                { name: '기본', value: '#ffffff' },
+                { name: '쿠키', value: '#BF8D5C' },
+                { name: '핑크', value: '#FDB5B5' },
+                { name: '블루', value: '#8ac2d3' },
+                { name: '초코', value: '#584021' }
+            ]
+        }
     }
 
 };
@@ -2928,7 +2970,9 @@ const selectedCookieMeshColors = Array.from(
 
         cookie_icing_heart: null,
 
-        cookie_icing_dots: null
+        cookie_icing_dots: null,
+
+        narutomakiV2_body: null,
 
     })
 );
@@ -2971,6 +3015,7 @@ const COLORABLE_PARTS = {
         defaultColor: '#BF8D5C',
         colors: COOKIE_COLOR_CONFIG.colors
     },
+
 
    icing_heart: {
     mode: 'selected',
@@ -3025,6 +3070,10 @@ const COOKIE_MESH_CONFIG = {
         'cookie_icing_heart',
         'cookie_icing',
         'cookie_icing_dots'
+    ],
+
+    narutomakiV2: [
+        'narutomakiV2_body'
     ]
 
 };
